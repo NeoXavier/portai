@@ -30,7 +30,7 @@ For full functionality, set up Ollama for local LLM inference:
    ```bash
    # macOS
    brew install ollama
-   
+
    # Linux
    curl -fsSL https://ollama.ai/install.sh | sh
    ```
@@ -54,16 +54,7 @@ For full functionality, set up Ollama for local LLM inference:
 
 See [docs/ollama-setup.md](docs/ollama-setup.md) for detailed setup instructions.
 
-## How can I edit this code?
-
-There are several ways of editing your application.
-
-**Use Lovable**
-
-Simply visit the [Lovable Project](https://lovable.dev/projects/33ae1bc7-3455-4087-975c-90eb04c8f9a3) and start prompting.
-
-Changes made via Lovable will be committed automatically to this repo.
-
+## Frontend Setup
 **Use your preferred IDE**
 
 If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
