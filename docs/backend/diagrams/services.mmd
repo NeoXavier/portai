@@ -1,0 +1,207 @@
+classDiagram
+    %% Core Services
+    class ChatOrchestrator {
+        +route(message: str, user_context: Dict, request_id: str) ChatResponse
+        -_validate_required_fields(intent: IntentResult, user_context: Dict)
+        -_collect_facts(intent: IntentResult, user_context: Dict, request_id: str) str
+        -_generate_response(message: str, facts: str, intent: IntentResult) str
+        +route_mapping: Dict[IntentCategory, str]
+    }
+
+    class IntentService {
+        +classify(message: str, request_id: str, user_context: Dict) IntentResult
+        -_classify_with_llm(message: str, request_id: str, user_context: Dict) IntentResult
+        -_classify_with_regex(message: str, user_context: Dict) IntentResult
+        -_parse_json_response(response_text: str) Dict
+        -_create_intent_result(data: Dict) IntentResult
+        +system_prompt: str
+        +ticker_pattern: Pattern
+        +keyword_mappings: Dict[str, List[str]]
+    }
+
+    class RecommenderService {
+        +stock_recommend(ticker: str, user: UserContext) EntryPlan
+        +portfolio_recommend(user_context: UserContext) Dict
+        +shortlist(shortlist_n: int, universe_kind: str) Dict
+        +strategy: Strategy3M
+        +data_source: PriceFetcherAdapter
+    }
+
+    class UserService {
+        +load_user_context(user_id: str) UserContext
+        +get_user(user_id: str) Optional[Dict]
+        +update_user(user_id: str, updates: Dict) bool
+        +users_repo: UsersRepo
+        +holdings_repo: HoldingsRepo
+        +orders_repo: OrdersRepo
+    }
+
+    class TradingService {
+        +execute_trade(user_id: str, ticker: str, action: str, shares: int, price_type: str) TradeResult
+        +place_order(user_id: str, order_data: OrderRequest) OrderResponse
+        +get_portfolio_summary(user_id: str) PortfolioSummary
+        +get_order_history(user_id: str) List[OrderResponse]
+        +users_repo: UsersRepo
+        +holdings_repo: HoldingsRepo
+        +orders_repo: OrdersRepo
+        +price_adapter: PriceFetcherAdapter
+    }
+
+    %% LLM Services
+    class LLMClient {
+        +chat(messages: List[Dict], temperature: float, max_tokens: int, request_id: str) str
+        +classify(message: str, system_prompt: str, request_id: str) str
+        +health_check() bool
+        +host: str
+        +model: str
+        +timeout: int
+    }
+
+    class MockLLMClient {
+        +chat(messages: List[Dict], temperature: float, max_tokens: int, request_id: str) str
+        +classify(message: str, system_prompt: str, request_id: str) str
+        +health_check() bool
+        +response_delay: float
+        +error_rate: float
+    }
+
+    %% Data Adapters
+    class PriceFetcherAdapter {
+        +load_single_df(ticker: str) DataFrame
+        +fetch_price(ticker: str) PriceResponse
+        +fetch_comprehensive_data(ticker: str) Dict
+        +normalize_data(raw_data: Dict) Dict
+        +cache_data(ticker: str, data: Dict) None
+    }
+
+    class NewsAdapter {
+        +fetch_news(limit: int, category: str) List[NewsItemOut]
+        +fetch_company_news(ticker: str, limit: int) List[NewsItemOut]
+        +normalize_news(raw_news: List[Dict]) List[NewsItemOut]
+        +cache_news(news: List[NewsItemOut]) None
+    }
+
+    %% ML Strategy
+    class Strategy3M {
+        +evaluate_ticker(df: DataFrame, user: UserContext) EntryPlan
+        +generate_signals(df: DataFrame) List[Signal]
+        +filter_signals(signals: List[Signal]) List[Signal]
+        +model: XGBoost
+        +threshold: float
+        +allow_shorts: bool
+    }
+
+    class EntryPlan {
+        +ticker: str
+        +action: str
+        +side: str
+        +shares: int
+        +entry: float
+        +tp: float
+        +sl: float
+        +reason: str
+        +meta_proba: float
+        +notes: str
+        +features: Dict
+    }
+
+    %% Repository Layer
+    class UsersRepo {
+        +get_user(user_id: str) Optional[Dict]
+        +create_user(user_data: Dict) str
+        +update_user(user_id: str, updates: Dict) bool
+        +delete_user(user_id: str) bool
+        +db_path: str
+    }
+
+    class HoldingsRepo {
+        +get_holdings(user_id: str) List[Dict]
+        +update_holding(user_id: str, ticker: str, shares: int, cost_basis: float) bool
+        +delete_holding(user_id: str, ticker: str) bool
+        +get_holding(user_id: str, ticker: str) Optional[Dict]
+        +db_path: str
+    }
+
+    class OrdersRepo {
+        +create_order(order_data: Dict) str
+        +get_orders(user_id: str) List[Dict]
+        +get_order(order_id: str) Optional[Dict]
+        +update_order_status(order_id: str, status: str) bool
+        +db_path: str
+    }
+
+    %% Models
+    class UserContext {
+        +user_id: str
+        +cash: Decimal
+        +total_value: Decimal
+        +positions: Dict[str, PositionInfo]
+        +risk_tolerance: str
+        +preferences: Dict
+    }
+
+    class PositionInfo {
+        +shares: int
+        +avg_cost: float
+        +current_price: float
+        +market_value: float
+        +unrealized_pnl: float
+    }
+
+    class IntentResult {
+        +category: IntentCategory
+        +tickers: List[str]
+        +user_id: Optional[str]
+        +query: Optional[str]
+        +trade_action: Optional[TradeAction]
+        +quantity: Optional[int]
+        +price: Optional[float]
+    }
+
+    class ChatResponse {
+        +answer: str
+        +intent: IntentResult
+        +route_hint: str
+        +facts: Optional[str]
+        +latency_ms: int
+        +timestamp: datetime
+    }
+
+    %% Relationships
+    ChatOrchestrator --> IntentService : uses
+    ChatOrchestrator --> LLMClient : uses
+    ChatOrchestrator --> RecommenderService : uses
+    ChatOrchestrator --> UserService : uses
+    ChatOrchestrator --> TradingService : uses
+    ChatOrchestrator --> PriceFetcherAdapter : uses
+    ChatOrchestrator --> NewsAdapter : uses
+
+    IntentService --> LLMClient : uses
+    IntentService --> MockLLMClient : fallback
+
+    RecommenderService --> Strategy3M : uses
+    RecommenderService --> PriceFetcherAdapter : uses
+    RecommenderService --> EntryPlan : returns
+
+    UserService --> UsersRepo : uses
+    UserService --> HoldingsRepo : uses
+    UserService --> OrdersRepo : uses
+    UserService --> UserContext : returns
+
+    TradingService --> UsersRepo : uses
+    TradingService --> HoldingsRepo : uses
+    TradingService --> OrdersRepo : uses
+    TradingService --> PriceFetcherAdapter : uses
+
+    Strategy3M --> EntryPlan : returns
+
+    %% Model Relationships
+    UserService --> UserContext : creates
+    UserContext --> PositionInfo : contains
+    IntentService --> IntentResult : returns
+    ChatOrchestrator --> ChatResponse : returns
+
+    %% Repository Dependencies
+    UsersRepo --> UsersRepo : database
+    HoldingsRepo --> HoldingsRepo : database
+    OrdersRepo --> OrdersRepo : database

@@ -1,0 +1,184 @@
+sequenceDiagram
+    participant User
+    participant Frontend
+    participant Backend as Backend API
+    participant ChatOrch as Chat Orchestrator
+    participant IntentSvc as Intent Service
+    participant LLMClient as LLM Client
+    participant Ollama as Ollama Service
+    participant Recommender as Recommender Service
+    participant UserSvc as User Service
+    participant TradingSvc as Trading Service
+    participant PriceAdapter as Price Adapter
+    participant NewsAdapter as News Adapter
+    participant Database
+
+    Note over User, Database: PortAI Chat Flow with LLM Integration
+
+    User->>Frontend: "Recommend NVDA stock"
+    Frontend->>Backend: POST /api/chat/<br/>{"message": "Recommend NVDA stock", "user_context": {"user_id": "u123"}}
+    
+    Backend->>ChatOrch: route(message, user_context, request_id)
+    
+    Note over ChatOrch: Step 1: Intent Classification
+    ChatOrch->>IntentSvc: classify(message, request_id, user_context)
+    
+    alt LLM Classification (Primary)
+        IntentSvc->>LLMClient: chat(messages, temperature=0.1, max_tokens=200)
+        LLMClient->>Ollama: POST /api/chat<br/>{"model": "deepseek-r1:1.5b", "messages": [...], "stream": false}
+        Ollama-->>LLMClient: {"response": "{\"category\": \"STOCK_RECOMMENDATION\", \"tickers\": [\"NVDA\"]}"}
+        LLMClient-->>IntentSvc: "{\"category\": \"STOCK_RECOMMENDATION\", \"tickers\": [\"NVDA\"]}"
+        
+        IntentSvc->>IntentSvc: parse_json_response(response)
+        IntentSvc->>IntentSvc: create_intent_result(data)
+        IntentSvc->>IntentSvc: validate_ticker("NVDA")
+        IntentSvc->>IntentSvc: set user_id from context
+        
+    else Regex Fallback (Secondary)
+        Note over IntentSvc: LLM failed, using regex patterns
+        IntentSvc->>IntentSvc: extract_tickers(message)
+        IntentSvc->>IntentSvc: match_keywords(message)
+        IntentSvc->>IntentSvc: determine_category()
+        IntentSvc->>IntentSvc: extract_trade_fields()
+    end
+    
+    IntentSvc-->>ChatOrch: IntentResult(category="STOCK_RECOMMENDATION", tickers=["NVDA"], user_id="u123")
+    
+    Note over ChatOrch: Step 2: Validate Required Fields
+    ChatOrch->>ChatOrch: validate_required_fields(intent)
+    Note over ChatOrch: ✓ tickers present<br/>✓ user_id available
+    
+    Note over ChatOrch: Step 3: Collect Facts (RAG)
+    ChatOrch->>ChatOrch: _collect_facts(intent, user_context, request_id)
+    
+    alt Stock Recommendation Intent
+        ChatOrch->>Recommender: stock_recommend("NVDA")
+        Recommender->>Database: query ml_predictions, stock_symbols
+        Database-->>Recommender: prediction data, symbol info
+        Recommender->>Recommender: calculate_recommendation()
+        Recommender-->>ChatOrch: TradePlan(action="BUY", side="LONG", shares=10, entry=420.00, tp=500.00, sl=380.00, reason="Strong momentum", confidence=0.85)
+        
+        ChatOrch->>ChatOrch: format_facts("Stock recommendation for NVDA: Action: BUY, Entry: $420.00, Take Profit: $500.00, Stop Loss: $380.00, Confidence: 85%")
+        
+    else Portfolio Recommendation Intent
+        ChatOrch->>UserSvc: load_user_context("u123")
+        UserSvc->>Database: query users, portfolio_positions
+        Database-->>UserSvc: user data, holdings
+        UserSvc-->>ChatOrch: UserContext(equity=100000, holdings={...})
+        
+        ChatOrch->>Recommender: portfolio_recommend(user_ctx)
+        Recommender->>Database: query portfolio data, market data
+        Database-->>Recommender: portfolio info, market conditions
+        Recommender-->>ChatOrch: {"sells": ["TSLA"], "adds": ["GOOGL"], "buys": ["NVDA"]}
+        
+    else News Intent
+        ChatOrch->>NewsAdapter: get_company_news("NVDA", limit=5)
+        NewsAdapter->>Database: query news_cache
+        Database-->>NewsAdapter: cached news items
+        NewsAdapter-->>ChatOrch: [{"title": "NVDA earnings beat", "summary": "..."}, ...]
+        
+    else Price Intent
+        ChatOrch->>PriceAdapter: load_single_df("NVDA")
+        PriceAdapter->>Database: query historical_prices
+        Database-->>PriceAdapter: price data
+        PriceAdapter-->>ChatOrch: DataFrame with latest prices
+        
+    else Trade Intent
+        ChatOrch->>TradingSvc: execute_trade(user_id="u123", action="BUY", ticker="NVDA", quantity=10)
+        TradingSvc->>Database: query users, portfolio_positions
+        Database-->>TradingSvc: user balance, current holdings
+        TradingSvc->>TradingSvc: validate_trade()
+        TradingSvc->>Database: insert portfolio_tx
+        Database-->>TradingSvc: trade_id
+        TradingSvc-->>ChatOrch: TradeResult(success=True, trade_id="tx_123")
+    end
+    
+    ChatOrch->>ChatOrch: truncate_facts(facts, max_length=500)
+    ChatOrch-->>ChatOrch: facts = "Stock recommendation for NVDA: Action: BUY, Entry: $420.00, Take Profit: $500.00, Stop Loss: $380.00, Reason: Strong momentum and quality scores, Confidence: 85%"
+    
+    Note over ChatOrch: Step 4: Generate Route Hint
+    ChatOrch->>ChatOrch: _generate_route_hint(intent)
+    ChatOrch->>ChatOrch: route_mapping["STOCK_RECOMMENDATION"] = "/recommend/stock/{ticker}"
+    ChatOrch->>ChatOrch: format route_hint = "/recommend/stock/NVDA"
+    
+    Note over ChatOrch: Step 5: Generate Response
+    ChatOrch->>ChatOrch: _generate_answer(message, intent, facts, request_id)
+    ChatOrch->>ChatOrch: build_system_prompt(intent) = "You are a helpful financial assistant. Focus on stock analysis and investment recommendations. Be objective about risks."
+    
+    ChatOrch->>LLMClient: chat(messages, temperature=0.3, max_tokens=300)
+    LLMClient->>Ollama: POST /api/chat<br/>{"model": "deepseek-r1:1.5b", "messages": [{"role": "system", "content": "..."}, {"role": "user", "content": "User: Recommend NVDA stock\n\nContext: Stock recommendation for NVDA: Action: BUY, Entry: $420.00..."}], "stream": false}
+    
+    Ollama-->>LLMClient: {"response": "Based on our analysis, I recommend NVDA as a BUY with the following details:\n\n**Recommendation**: BUY NVDA\n**Entry Price**: $420.00\n**Position Size**: 10 shares\n**Take Profit**: $500.00 (+19% upside)\n**Stop Loss**: $380.00 (-9.5% downside)\n\n**Rationale**: The stock shows strong momentum and quality scores with an 85% confidence level. This recommendation is suitable for a growth-focused portfolio.\n\n**Risk Considerations**: Set your stop loss at $380 to limit downside risk. Monitor for any changes in the momentum indicators that could affect the recommendation."}
+    
+    LLMClient-->>ChatOrch: "Based on our analysis, I recommend NVDA as a BUY..."
+    
+    ChatOrch->>ChatOrch: add_disclaimer(response, "STOCK_RECOMMENDATION")
+    ChatOrch->>ChatOrch: calculate_latency_ms()
+    
+    Note over ChatOrch: Step 6: Create Response
+    ChatOrch->>ChatOrch: create ChatResponse(answer, intent, route_hint, facts, latency_ms)
+    ChatOrch-->>Backend: ChatResponse(answer="Based on our analysis, I recommend NVDA...", intent=IntentResult(...), route_hint="/recommend/stock/NVDA", facts="Stock recommendation for NVDA...", latency_ms=1250)
+    
+    Backend-->>Frontend: 200 OK<br/>{"answer": "Based on our analysis, I recommend NVDA as a BUY...", "intent": {"category": "STOCK_RECOMMENDATION", "tickers": ["NVDA"]}, "route_hint": "/recommend/stock/NVDA", "facts": "Stock recommendation for NVDA...", "latency_ms": 1250}
+    
+    Frontend-->>User: Display response with recommendation details
+
+    Note over User, Database: Error Handling and Fallbacks
+
+    rect rgb(255, 240, 240)
+        Note over ChatOrch, Ollama: Error Scenarios
+        ChatOrch->>LLMClient: chat(messages)
+        LLMClient->>Ollama: POST /api/chat
+        Ollama-->>LLMClient: timeout/error
+        
+        alt LLM Timeout
+            LLMClient-->>ChatOrch: LLMProviderError("Timeout")
+            ChatOrch->>ChatOrch: _generate_fallback_answer(intent, facts)
+            ChatOrch-->>Backend: ChatResponse(answer="I understand you're asking about stock recommendations. Stock recommendation for NVDA: Action: BUY...")
+            
+        else Invalid JSON Response
+            Ollama-->>LLMClient: "I recommend NVDA. {\"category\": \"STOCK_RECOMMENDATION\", \"tickers\": [\"NVDA\"]}"
+            LLMClient->>LLMClient: parse_json_response()
+            LLMClient->>LLMClient: extract JSON from response
+            LLMClient-->>ChatOrch: IntentResult(category="STOCK_RECOMMENDATION", tickers=["NVDA"])
+            
+        else Service Failure
+            ChatOrch->>Recommender: stock_recommend("NVDA")
+            Recommender-->>ChatOrch: Exception("Service unavailable")
+            ChatOrch->>ChatOrch: handle_service_error()
+            ChatOrch-->>ChatOrch: facts = "Stock recommendation for NVDA: Unable to fetch recommendation"
+        end
+    end
+
+    Note over User, Database: Safety and Rate Limiting
+
+    rect rgb(240, 255, 240)
+        Note over Backend, ChatOrch: Safety Checks
+        Backend->>Backend: validate_message(message)
+        Backend->>Backend: sanitize_input(message)
+        Backend->>Backend: check_rate_limit(user_id)
+        Backend->>Backend: moderate_content(message)
+        
+        alt Rate Limit Exceeded
+            Backend-->>Frontend: 429 Too Many Requests<br/>{"error": "Rate limit exceeded", "retry_after": 60}
+            
+        else Content Moderated
+            Backend-->>Frontend: 400 Bad Request<br/>{"error": "Content not allowed. Please rephrase your request."}
+            
+        else Invalid Input
+            Backend-->>Frontend: 400 Bad Request<br/>{"error": "Invalid message format"}
+        end
+    end
+
+    Note over User, Database: Performance Monitoring
+
+    rect rgb(240, 240, 255)
+        Note over Backend, Database: Metrics Collection
+        Backend->>Backend: record_request_metrics()
+        Backend->>Backend: record_intent_classification_time()
+        Backend->>Backend: record_service_call_times()
+        Backend->>Backend: record_llm_generation_time()
+        Backend->>Backend: record_total_latency()
+        
+        Note over Backend: Metrics: intent_time=200ms, service_time=150ms, llm_time=800ms, total=1250ms
+    end

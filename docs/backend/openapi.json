@@ -1,0 +1,934 @@
+{
+  "openapi": "3.0.2",
+  "info": {
+    "title": "PortAI Backend",
+    "description": "Financial Advisor Chatbot Backend API",
+    "version": "1.0.0",
+    "contact": {
+      "name": "PortAI Development Team"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8000",
+      "description": "Development server"
+    }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "summary": "Root endpoint redirects to API v1",
+        "responses": {
+          "302": {
+            "description": "Redirect to /api/"
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "summary": "Basic health check",
+        "description": "Health check endpoint for monitoring and deployment verification",
+        "tags": ["Health"],
+        "responses": {
+          "200": {
+            "description": "Service is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/": {
+      "get": {
+        "summary": "API information",
+        "description": "Provides API information and available endpoints",
+        "tags": ["Main API"],
+        "responses": {
+          "200": {
+            "description": "API information",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {"type": "string", "example": "PortAI API v1"},
+                    "version": {"type": "string", "example": "1.0.0"},
+                    "endpoints": {"type": "object"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/": {
+      "post": {
+        "summary": "Process chat message",
+        "description": "Main chat endpoint for processing user messages and generating AI responses",
+        "tags": ["Chat"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/classify": {
+      "post": {
+        "summary": "Classify message intent",
+        "description": "Classify message intent without generating full response",
+        "tags": ["Chat"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {"type": "string", "example": "What's the price of AAPL?"}
+                },
+                "required": ["message"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Intent classification result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "intent": {"$ref": "#/components/schemas/IntentResult"},
+                    "message": {"type": "string"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/": {
+      "post": {
+        "summary": "Create new user",
+        "description": "Create a new user account",
+        "tags": ["User Management"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "User created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{user_id}": {
+      "get": {
+        "summary": "Get user profile",
+        "description": "Get user profile information",
+        "tags": ["User Management"],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "User identifier"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update user profile",
+        "description": "Update user profile information",
+        "tags": ["User Management"],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "User identifier"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "User updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{user_id}/portfolio": {
+      "get": {
+        "summary": "Get user portfolio",
+        "description": "Get comprehensive portfolio information for a user",
+        "tags": ["User Management"],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "User identifier"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Portfolio information",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{user_id}/trade": {
+      "post": {
+        "summary": "Execute trade",
+        "description": "Execute buy or sell trades",
+        "tags": ["User Management"],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "User identifier"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TradeActionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Trade executed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeActionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{user_id}/orders": {
+      "get": {
+        "summary": "Get user orders",
+        "description": "Get user order history",
+        "tags": ["User Management"],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "User identifier"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Order history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Place order",
+        "description": "Place a new limit order",
+        "tags": ["User Management"],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "User identifier"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Order placed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recommend/stock/{ticker}": {
+      "post": {
+        "summary": "Get stock recommendation",
+        "description": "Get ML-powered stock recommendation for a specific ticker",
+        "tags": ["Recommendations"],
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "Stock ticker symbol"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stock recommendation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockRecommendation"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recommend/shortlist": {
+      "get": {
+        "summary": "Get stock shortlist",
+        "description": "Get curated list of top stock recommendations",
+        "tags": ["Recommendations"],
+        "responses": {
+          "200": {
+            "description": "Stock shortlist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShortlistResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recommend/portfolio": {
+      "post": {
+        "summary": "Get portfolio recommendation",
+        "description": "Get personalized portfolio optimization recommendations",
+        "tags": ["Recommendations"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserContextRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Portfolio recommendation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioRecommendation"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fetch/price/{ticker}": {
+      "get": {
+        "summary": "Get stock price",
+        "description": "Get current stock price and basic market data",
+        "tags": ["Data Fetching"],
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "Stock ticker symbol"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current stock price",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ticker not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fetch/news": {
+      "get": {
+        "summary": "Get financial news",
+        "description": "Get general financial news",
+        "tags": ["Data Fetching"],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {"type": "integer", "default": 10},
+            "description": "Number of articles to return"
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {"type": "string", "default": "general"},
+            "description": "News category"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "News articles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NewsItemOut"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fetch/news/{ticker}": {
+      "get": {
+        "summary": "Get ticker-specific news",
+        "description": "Get news articles for a specific ticker",
+        "tags": ["Data Fetching"],
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "Stock ticker symbol"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {"type": "integer", "default": 10},
+            "description": "Number of articles to return"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "News articles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NewsItemOut"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health/": {
+      "get": {
+        "summary": "Basic health check",
+        "description": "Basic system health check",
+        "tags": ["Health"],
+        "responses": {
+          "200": {
+            "description": "System is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health/detailed": {
+      "get": {
+        "summary": "Detailed health check",
+        "description": "Comprehensive system health check",
+        "tags": ["Health"],
+        "responses": {
+          "200": {
+            "description": "Detailed system health",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {"type": "string"},
+                    "timestamp": {"type": "string"},
+                    "version": {"type": "string"},
+                    "environment": {"type": "string"},
+                    "services": {"type": "object"},
+                    "performance": {"type": "object"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "status": {"type": "string", "example": "healthy"},
+          "timestamp": {"type": "string", "format": "date-time"},
+          "version": {"type": "string", "example": "1.0.0"},
+          "environment": {"type": "string", "example": "development"}
+        },
+        "required": ["status", "timestamp", "version", "environment"]
+      },
+      "ChatRequest": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "User message"
+          },
+          "user_context": {
+            "type": "object",
+            "description": "Optional user context"
+          }
+        },
+        "required": ["message"]
+      },
+      "ChatResponse": {
+        "type": "object",
+        "properties": {
+          "answer": {"type": "string", "description": "Generated answer"},
+          "intent": {"$ref": "#/components/schemas/IntentResult"},
+          "route_hint": {"type": "string", "description": "Suggested endpoint"},
+          "facts": {"type": "string", "description": "Facts used to generate answer"},
+          "latency_ms": {"type": "integer", "description": "Request latency in milliseconds"},
+          "timestamp": {"type": "string", "format": "date-time"}
+        },
+        "required": ["answer", "intent", "route_hint", "latency_ms", "timestamp"]
+      },
+      "IntentResult": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": ["STOCK_RECOMMENDATION", "PORTFOLIO_RECOMMENDATION", "SHORTLIST", "FETCH_NEWS", "FETCH_NEWS_TICKER", "FETCH_STOCK_PRICE", "USER_PORTFOLIO", "USER_TRADE", "USER_ORDER", "UNKNOWN"]
+          },
+          "tickers": {"type": "array", "items": {"type": "string"}},
+          "user_id": {"type": "string"},
+          "query": {"type": "string"},
+          "trade_action": {"type": "string", "enum": ["BUY", "SELL", "CLOSE"]},
+          "quantity": {"type": "integer", "minimum": 1},
+          "price": {"type": "number", "minimum": 0}
+        },
+        "required": ["category"]
+      },
+      "UserCreateRequest": {
+        "type": "object",
+        "properties": {
+          "username": {"type": "string", "minLength": 3, "maxLength": 50},
+          "email": {"type": "string", "format": "email"},
+          "initial_balance": {"type": "number", "minimum": 0, "default": 10000}
+        },
+        "required": ["username", "email"]
+      },
+      "UserUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "username": {"type": "string", "minLength": 3, "maxLength": 50},
+          "email": {"type": "string", "format": "email"},
+          "risk_tolerance": {"type": "string", "enum": ["LOW", "MODERATE", "HIGH"]}
+        }
+      },
+      "UserResponse": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "username": {"type": "string"},
+          "email": {"type": "string"},
+          "balance": {"type": "number"},
+          "created_at": {"type": "string", "format": "date-time"},
+          "updated_at": {"type": "string", "format": "date-time"}
+        },
+        "required": ["user_id", "username", "email", "balance", "created_at", "updated_at"]
+      },
+      "PortfolioSummary": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "total_value": {"type": "number"},
+          "cash_balance": {"type": "number"},
+          "total_invested": {"type": "number"},
+          "total_gain_loss": {"type": "number"},
+          "total_gain_loss_percent": {"type": "number"},
+          "positions": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/PositionInfo"}
+          },
+          "performance_metrics": {"type": "object"}
+        },
+        "required": ["user_id", "total_value", "cash_balance", "positions"]
+      },
+      "PositionInfo": {
+        "type": "object",
+        "properties": {
+          "ticker": {"type": "string"},
+          "shares": {"type": "integer"},
+          "avg_cost": {"type": "number"},
+          "current_price": {"type": "number"},
+          "market_value": {"type": "number"},
+          "gain_loss": {"type": "number"},
+          "gain_loss_percent": {"type": "number"}
+        },
+        "required": ["ticker", "shares", "avg_cost", "current_price", "market_value"]
+      },
+      "TradeActionRequest": {
+        "type": "object",
+        "properties": {
+          "ticker": {"type": "string", "minLength": 1, "maxLength": 10},
+          "action": {"type": "string", "enum": ["BUY", "SELL"]},
+          "shares": {"type": "integer", "minimum": 1},
+          "price_type": {"type": "string", "default": "market", "enum": ["market", "limit"]},
+          "limit_price": {"type": "number", "minimum": 0}
+        },
+        "required": ["ticker", "action", "shares", "price_type"]
+      },
+      "TradeActionResponse": {
+        "type": "object",
+        "properties": {
+          "trade_id": {"type": "string"},
+          "user_id": {"type": "string"},
+          "ticker": {"type": "string"},
+          "action": {"type": "string"},
+          "shares": {"type": "integer"},
+          "price": {"type": "number"},
+          "total_amount": {"type": "number"},
+          "timestamp": {"type": "string", "format": "date-time"},
+          "status": {"type": "string"}
+        },
+        "required": ["trade_id", "user_id", "ticker", "action", "shares", "price", "total_amount", "timestamp", "status"]
+      },
+      "OrderRequest": {
+        "type": "object",
+        "properties": {
+          "ticker": {"type": "string"},
+          "action": {"type": "string", "enum": ["BUY", "SELL"]},
+          "shares": {"type": "integer", "minimum": 1},
+          "price": {"type": "number", "minimum": 0},
+          "order_type": {"type": "string", "enum": ["limit", "stop"]},
+          "expiry": {"type": "string", "format": "date-time"}
+        },
+        "required": ["ticker", "action", "shares", "price", "order_type"]
+      },
+      "OrderResponse": {
+        "type": "object",
+        "properties": {
+          "order_id": {"type": "string"},
+          "user_id": {"type": "string"},
+          "ticker": {"type": "string"},
+          "action": {"type": "string"},
+          "shares": {"type": "integer"},
+          "price": {"type": "number"},
+          "order_type": {"type": "string"},
+          "status": {"type": "string"},
+          "created_at": {"type": "string", "format": "date-time"},
+          "executed_at": {"type": "string", "format": "date-time"}
+        },
+        "required": ["order_id", "user_id", "ticker", "action", "shares", "price", "order_type", "status", "created_at"]
+      },
+      "StockRecommendation": {
+        "type": "object",
+        "properties": {
+          "ticker": {"type": "string"},
+          "recommendation": {"type": "string", "enum": ["BUY", "SELL", "HOLD"]},
+          "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+          "target_price": {"type": "number"},
+          "stop_loss": {"type": "number"},
+          "reasoning": {"type": "string"},
+          "technical_indicators": {"type": "object"},
+          "fundamental_analysis": {"type": "object"}
+        },
+        "required": ["ticker", "recommendation", "confidence", "reasoning"]
+      },
+      "ShortlistResponse": {
+        "type": "object",
+        "properties": {
+          "shortlist": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ticker": {"type": "string"},
+                "score": {"type": "number"},
+                "recommendation": {"type": "string"},
+                "reason": {"type": "string"}
+              }
+            }
+          },
+          "generated_at": {"type": "string", "format": "date-time"},
+          "criteria": {"type": "object"},
+          "market_conditions": {"type": "string"}
+        },
+        "required": ["shortlist", "generated_at"]
+      },
+      "PortfolioRecommendation": {
+        "type": "object",
+        "properties": {
+          "sells": {"type": "array", "items": {"type": "string"}},
+          "adds": {"type": "array", "items": {"type": "string"}},
+          "buys": {"type": "array", "items": {"type": "string"}},
+          "reasoning": {"type": "string"},
+          "risk_assessment": {"type": "object"},
+          "generated_at": {"type": "string", "format": "date-time"}
+        },
+        "required": ["sells", "adds", "buys", "generated_at"]
+      },
+      "UserContextRequest": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "risk_tolerance": {"type": "string", "enum": ["LOW", "MODERATE", "HIGH"]},
+          "investment_goals": {"type": "array", "items": {"type": "string"}},
+          "time_horizon": {"type": "string"}
+        },
+        "required": ["user_id"]
+      },
+      "PriceResponse": {
+        "type": "object",
+        "properties": {
+          "ticker": {"type": "string"},
+          "current_price": {"type": "number"},
+          "change": {"type": "number"},
+          "change_percent": {"type": "number"},
+          "volume": {"type": "integer"},
+          "market_cap": {"type": "number"},
+          "last_updated": {"type": "string", "format": "date-time"}
+        },
+        "required": ["ticker", "current_price", "change", "change_percent", "last_updated"]
+      },
+      "NewsItemOut": {
+        "type": "object",
+        "properties": {
+          "title": {"type": "string"},
+          "summary": {"type": "string"},
+          "url": {"type": "string"},
+          "source": {"type": "string"},
+          "published_at": {"type": "string", "format": "date-time"},
+          "sentiment": {"type": "string", "enum": ["positive", "negative", "neutral"]}
+        },
+        "required": ["title", "url", "source", "published_at"]
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "type": {"type": "string"},
+              "message": {"type": "string"},
+              "timestamp": {"type": "string", "format": "date-time"},
+              "status_code": {"type": "integer"},
+              "details": {"type": "object"}
+            },
+            "required": ["type", "message", "timestamp", "status_code"]
+          },
+          "request_id": {"type": "string"}
+        },
+        "required": ["error"]
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Main API",
+      "description": "API information and routing"
+    },
+    {
+      "name": "Chat",
+      "description": "Conversational AI endpoints"
+    },
+    {
+      "name": "User Management",
+      "description": "User profiles and portfolio operations"
+    },
+    {
+      "name": "Recommendations",
+      "description": "ML-powered investment recommendations"
+    },
+    {
+      "name": "Data Fetching",
+      "description": "External data integration"
+    },
+    {
+      "name": "Health",
+      "description": "System health and monitoring"
+    }
+  ]
+}

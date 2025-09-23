@@ -1,0 +1,127 @@
+graph TB
+    %% External Systems
+    User[👤 User]
+    YahooFinance[📈 Yahoo Finance API]
+    NewsAPI[📰 NewsAPI.org]
+    
+    %% Frontend Layer
+    subgraph "Frontend Layer"
+        WebUI[🌐 Web Interface<br/>React + TypeScript<br/>Vite + Tailwind]
+        ChatInterface[💬 Chat Interface]
+        PortfolioUI[📊 Portfolio Dashboard]
+        TradingUI[📈 Trading Interface]
+        NewsWidget[📰 News Widget]
+        PriceWidget[💰 Price Widget]
+    end
+    
+    %% Backend API Layer
+    subgraph "Backend API Layer"
+        FastAPI[⚡ FastAPI Server<br/>Python + Uvicorn]
+        ChatAPI[💬 Chat API<br/>/api/chat]
+        PortfolioAPI[📊 Portfolio API<br/>/api/portfolio/*]
+        TradingAPI[📈 Trading API<br/>/api/trading/*]
+        NewsAPI_Endpoint[📰 News API<br/>/api/news/*]
+        PriceAPI[💰 Price API<br/>/api/price/*]
+    end
+    
+    %% Core Services
+    subgraph "Core Services"
+        ChatOrchestrator[🎯 Chat Orchestrator<br/>Request Routing & RAG]
+        IntentService[🧠 Intent Service<br/>LLM Classification]
+        RecommenderService[📊 Recommender Service<br/>Stock & Portfolio Recommendations]
+        UserService[👤 User Service<br/>Profile & Preferences]
+        TradingService[📈 Trading Service<br/>Buy/Sell Operations]
+    end
+    
+    %% Data Layer
+    subgraph "Data Layer"
+        Database[(🗄️ SQLite Database<br/>User Data & Cache)]
+        DataFetcher[📡 Data Fetcher<br/>yfinance + NewsAPI]
+        PriceCache[💾 Price Cache]
+        NewsCache[📰 News Cache]
+    end
+    
+    %% LLM Layer
+    subgraph "LLM Layer"
+        Ollama[🤖 Ollama Server<br/>Local LLM Runtime]
+        DeepSeek[🧠 DeepSeek-R1 Model<br/>Intent & Response Generation]
+        MockLLM[🔧 Mock LLM<br/>Development Fallback]
+    end
+    
+    %% ML Layer
+    subgraph "Machine Learning"
+        MLModel[📊 ML Model<br/>LSTM Predictions]
+        BacktestEngine[📈 Backtest Engine<br/>Strategy Validation]
+        RiskEngine[⚠️ Risk Engine<br/>Portfolio Analysis]
+    end
+    
+    %% External Connections
+    User --> WebUI
+    WebUI --> ChatInterface
+    WebUI --> PortfolioUI
+    WebUI --> TradingUI
+    WebUI --> NewsWidget
+    WebUI --> PriceWidget
+    
+    %% Frontend to Backend
+    ChatInterface --> ChatAPI
+    PortfolioUI --> PortfolioAPI
+    TradingUI --> TradingAPI
+    NewsWidget --> NewsAPI_Endpoint
+    PriceWidget --> PriceAPI
+    
+    %% Backend API Routing
+    ChatAPI --> ChatOrchestrator
+    PortfolioAPI --> UserService
+    TradingAPI --> TradingService
+    NewsAPI_Endpoint --> DataFetcher
+    PriceAPI --> DataFetcher
+    
+    %% Service Orchestration
+    ChatOrchestrator --> IntentService
+    ChatOrchestrator --> RecommenderService
+    ChatOrchestrator --> UserService
+    ChatOrchestrator --> TradingService
+    ChatOrchestrator --> DataFetcher
+    
+    %% Intent Classification
+    IntentService --> Ollama
+    Ollama --> DeepSeek
+    
+    %% Data Flow
+    DataFetcher --> YahooFinance
+    DataFetcher --> NewsAPI
+    DataFetcher --> PriceCache
+    DataFetcher --> NewsCache
+    DataFetcher --> Database
+    
+    %% ML Integration
+    RecommenderService --> MLModel
+    RecommenderService --> BacktestEngine
+    RecommenderService --> RiskEngine
+    MLModel --> Database
+    
+    %% User Management
+    UserService --> Database
+    TradingService --> Database
+    
+    %% Database Storage
+    Database --> PriceCache
+    Database --> NewsCache
+    
+    %% Styling
+    classDef frontend fill:#e1f5fe,stroke:#01579b,stroke-width:2px
+    classDef backend fill:#f3e5f5,stroke:#4a148c,stroke-width:2px
+    classDef services fill:#e8f5e8,stroke:#1b5e20,stroke-width:2px
+    classDef data fill:#fff3e0,stroke:#e65100,stroke-width:2px
+    classDef llm fill:#fce4ec,stroke:#880e4f,stroke-width:2px
+    classDef ml fill:#f1f8e9,stroke:#33691e,stroke-width:2px
+    classDef external fill:#ffebee,stroke:#b71c1c,stroke-width:2px
+    
+    class WebUI,ChatInterface,PortfolioUI,TradingUI,NewsWidget,PriceWidget frontend
+    class FastAPI,ChatAPI,PortfolioAPI,TradingAPI,NewsAPI_Endpoint,PriceAPI backend
+    class ChatOrchestrator,IntentService,RecommenderService,UserService,TradingService services
+    class Database,DataFetcher,PriceCache,NewsCache data
+    class Ollama,DeepSeek,MockLLM llm
+    class MLModel,BacktestEngine,RiskEngine ml
+    class User,YahooFinance,NewsAPI external

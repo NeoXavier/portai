@@ -1,0 +1,112 @@
+services:
+  # Frontend Service - React/Vite with hot reload
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    ports:
+      - "3000:5173"
+    environment:
+      - API_BASE_URL=http://localhost:8000
+      - VITE_API_BASE_URL=http://localhost:8000
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    networks:
+      - portai-network
+    depends_on:
+      - backend
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5173/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Backend Service - FastAPI with auto-reload
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:///./db/portai.db
+      - OLLAMA_HOST=http://llm:11434
+      - OLLAMA_MODEL=deepseek-r1:1.5b
+      - ENVIRONMENT=development
+      - PYTHONPATH=/app
+    volumes:
+      - ./:/app
+      - /app/__pycache__
+    networks:
+      - portai-network
+    depends_on:
+      - llm
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # LLM Service - Ollama with shared models volume
+  llm:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+      - OLLAMA_MODELS=/root/.ollama/models
+    volumes:
+      - ollama-models:/root/.ollama/models
+    networks:
+      - portai-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+        reservations:
+          memory: 2G
+
+  # Database initialization service (runs once)
+  db-init:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    environment:
+      - DATABASE_URL=sqlite:///./db/portai.db
+      - PYTHONPATH=/app
+    volumes:
+      - ./:/app
+    networks:
+      - portai-network
+    depends_on:
+      - backend
+    command: >
+      python -c "
+      import sys
+      sys.path.append('/app')
+      from db.init_schema import init_database
+      from db.init_data import initialize_test_data
+      print('Initializing database schema...')
+      init_database()
+      print('Seeding test data...')
+      initialize_test_data()
+      print('Database initialization complete!')
+      "
+    restart: "no"
+
+volumes:
+  ollama-models:
+    driver: local
+
+networks:
+  portai-network:
+    driver: bridge

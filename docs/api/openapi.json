@@ -1,0 +1,776 @@
+{
+  "openapi": "3.0.2",
+  "info": {
+    "title": "PortAI Backend",
+    "description": "Financial Advisor Chatbot Backend API",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8000",
+      "description": "Development server"
+    }
+  ],
+  "paths": {
+    "/healthz": {
+      "get": {
+        "summary": "Health Check",
+        "description": "Health check endpoint for monitoring and deployment verification.",
+        "operationId": "health_check",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/": {
+      "get": {
+        "summary": "Api Root",
+        "description": "API v1 root endpoint.",
+        "operationId": "api_root",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "endpoints": {
+                      "type": "object",
+                      "properties": {
+                        "health": {
+                          "type": "string"
+                        },
+                        "classify": {
+                          "type": "string"
+                        },
+                        "predict": {
+                          "type": "string"
+                        },
+                        "chat": {
+                          "type": "string"
+                        },
+                        "news": {
+                          "type": "string"
+                        },
+                        "price": {
+                          "type": "string"
+                        },
+                        "docs": {
+                          "type": "string"
+                        },
+                        "openapi": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/classify": {
+      "post": {
+        "tags": ["PortAI API"],
+        "summary": "Classify User Intent",
+        "description": "Classify the intent of user input text.\n\nThis endpoint analyzes user queries to determine their intent:\n- stock_prediction: User wants stock price predictions\n- market_news: User wants financial news\n- greeting: General conversation\n- unknown: Unable to classify\n\nReturns the classified intent, any identified stock ticker, and confidence score.",
+        "operationId": "classify_intent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntentResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/predict": {
+      "post": {
+        "tags": ["PortAI API"],
+        "summary": "Get Stock Price Prediction",
+        "description": "Get stock price prediction for a given ticker and horizon.\n\nThis endpoint provides AI-powered stock price predictions based on:\n- Historical price data\n- Market trends\n- Technical indicators\n\nReturns current price, predicted price, percentage change, and trading recommendation.",
+        "operationId": "predict_stock",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PredictRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat": {
+      "post": {
+        "tags": ["PortAI API"],
+        "summary": "Chat With AI Financial Advisor",
+        "description": "Chat with the AI financial advisor.\n\nThis endpoint processes user messages and provides intelligent responses about:\n- Stock predictions and analysis\n- Market news and trends\n- Investment advice and portfolio management\n- General financial education\n\nThe AI will classify intent, provide relevant information, and generate natural language responses.",
+        "operationId": "chat_with_ai",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/news": {
+      "get": {
+        "tags": ["PortAI API"],
+        "summary": "Get Financial News",
+        "description": "Get financial news and market updates.\n\nThis endpoint provides access to:\n- Latest financial news\n- Market analysis and commentary\n- Earnings reports and company updates\n- Economic indicators and policy news\n\nNews can be filtered by search query and limited by count.",
+        "operationId": "get_news",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "description": "Search query for news",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum number of news items to return",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/price/{ticker}": {
+      "get": {
+        "tags": ["PortAI API"],
+        "summary": "Get Current Stock Price",
+        "description": "Get current stock price and market data for a given ticker.\n\nThis endpoint provides:\n- Current stock price\n- Price change from previous close\n- Trading volume\n- Market capitalization (if available)\n\nReal-time data is fetched from market sources and cached for performance.",
+        "operationId": "get_stock_price",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "description": "Stock ticker symbol",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "IntentType": {
+        "title": "IntentType",
+        "enum": ["stock_prediction", "market_news", "greeting", "unknown"],
+        "type": "string"
+      },
+      "IntentRequest": {
+        "title": "IntentRequest",
+        "required": ["text"],
+        "type": "object",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "minLength": 1,
+            "maxLength": 1000,
+            "type": "string",
+            "description": "User input text to classify"
+          }
+        },
+        "examples": [
+          {
+            "text": "What will AAPL stock price be in 2 days?"
+          }
+        ]
+      },
+      "IntentResponse": {
+        "title": "IntentResponse",
+        "required": ["intent", "confidence"],
+        "type": "object",
+        "properties": {
+          "intent": {
+            "$ref": "#/components/schemas/IntentType"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "maxLength": 10,
+            "type": "string",
+            "description": "Stock ticker if identified"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "type": "number",
+            "description": "Confidence score for classification"
+          }
+        },
+        "examples": [
+          {
+            "intent": "stock_prediction",
+            "ticker": "AAPL",
+            "confidence": 0.95
+          }
+        ]
+      },
+      "PredictRequest": {
+        "title": "PredictRequest",
+        "required": ["ticker"],
+        "type": "object",
+        "properties": {
+          "ticker": {
+            "title": "Ticker",
+            "minLength": 1,
+            "maxLength": 10,
+            "type": "string",
+            "description": "Stock ticker symbol"
+          },
+          "horizon": {
+            "title": "Horizon",
+            "default": 2,
+            "minimum": 1,
+            "maximum": 30,
+            "type": "integer",
+            "description": "Prediction horizon in days"
+          }
+        },
+        "examples": [
+          {
+            "ticker": "AAPL",
+            "horizon": 2
+          }
+        ]
+      },
+      "PredictResponse": {
+        "title": "PredictResponse",
+        "required": ["ticker", "current_price", "predicted_price", "percentage_change", "recommendation", "confidence"],
+        "type": "object",
+        "properties": {
+          "ticker": {
+            "title": "Ticker",
+            "type": "string",
+            "description": "Stock ticker symbol"
+          },
+          "current_price": {
+            "title": "Current Price",
+            "exclusiveMinimum": 0,
+            "type": "number",
+            "description": "Current stock price"
+          },
+          "predicted_price": {
+            "title": "Predicted Price",
+            "exclusiveMinimum": 0,
+            "type": "number",
+            "description": "Predicted stock price"
+          },
+          "percentage_change": {
+            "title": "Percentage Change",
+            "type": "number",
+            "description": "Predicted percentage change"
+          },
+          "recommendation": {
+            "title": "Recommendation",
+            "enum": ["BUY", "SELL", "HOLD"],
+            "type": "string",
+            "description": "Trading recommendation"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "type": "number",
+            "description": "Prediction confidence"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string",
+            "format": "date-time",
+            "description": "Prediction timestamp"
+          }
+        },
+        "examples": [
+          {
+            "ticker": "AAPL",
+            "current_price": 184.92,
+            "predicted_price": 187.50,
+            "percentage_change": 1.39,
+            "recommendation": "BUY",
+            "confidence": 0.78,
+            "timestamp": "2025-01-19T00:00:00Z"
+          }
+        ]
+      },
+      "ChatRequest": {
+        "title": "ChatRequest",
+        "required": ["message"],
+        "type": "object",
+        "properties": {
+          "message": {
+            "title": "Message",
+            "minLength": 1,
+            "maxLength": 1000,
+            "type": "string",
+            "description": "User chat message"
+          },
+          "user_id": {
+            "title": "User Id",
+            "maxLength": 100,
+            "type": "string",
+            "description": "Optional user identifier"
+          }
+        },
+        "examples": [
+          {
+            "message": "What's your prediction for Tesla stock?",
+            "user_id": "user123"
+          }
+        ]
+      },
+      "ChatResponse": {
+        "title": "ChatResponse",
+        "required": ["response", "intent"],
+        "type": "object",
+        "properties": {
+          "response": {
+            "title": "Response",
+            "type": "string",
+            "description": "AI-generated response"
+          },
+          "intent": {
+            "$ref": "#/components/schemas/IntentType"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string",
+            "description": "Stock ticker if relevant"
+          },
+          "prediction": {
+            "$ref": "#/components/schemas/PredictResponse"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string",
+            "format": "date-time",
+            "description": "Response timestamp"
+          }
+        },
+        "examples": [
+          {
+            "response": "Based on my analysis, Tesla (TSLA) shows a potential upward trend. My 2-day prediction suggests a 2.1% increase from $248.50 to $253.71. However, please note this is for informational purposes only and not financial advice.",
+            "intent": "stock_prediction",
+            "ticker": "TSLA",
+            "prediction": {
+              "ticker": "TSLA",
+              "current_price": 248.50,
+              "predicted_price": 253.71,
+              "percentage_change": 2.1,
+              "recommendation": "BUY",
+              "confidence": 0.75,
+              "timestamp": "2025-01-19T00:00:00Z"
+            },
+            "timestamp": "2025-01-19T00:00:00Z"
+          }
+        ]
+      },
+      "NewsItem": {
+        "title": "NewsItem",
+        "required": ["id", "title", "summary", "source", "published_at", "category", "url"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string",
+            "description": "Unique news item identifier"
+          },
+          "title": {
+            "title": "Title",
+            "maxLength": 200,
+            "type": "string",
+            "description": "News headline"
+          },
+          "summary": {
+            "title": "Summary",
+            "maxLength": 500,
+            "type": "string",
+            "description": "Brief news summary"
+          },
+          "source": {
+            "title": "Source",
+            "maxLength": 100,
+            "type": "string",
+            "description": "News source"
+          },
+          "published_at": {
+            "title": "Published At",
+            "type": "string",
+            "format": "date-time",
+            "description": "Publication timestamp"
+          },
+          "category": {
+            "title": "Category",
+            "enum": ["market", "crypto", "earnings", "economy"],
+            "type": "string",
+            "description": "News category"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string",
+            "description": "Full article URL"
+          }
+        },
+        "examples": [
+          {
+            "id": "news123",
+            "title": "Federal Reserve Signals Potential Rate Cut in Q2 2024",
+            "summary": "Fed officials hint at monetary policy adjustments amid cooling inflation data.",
+            "source": "Financial Times",
+            "published_at": "2025-01-19T00:00:00Z",
+            "category": "economy",
+            "url": "https://example.com/news/article123"
+          }
+        ]
+      },
+      "NewsResponse": {
+        "title": "NewsResponse",
+        "required": ["items", "total_count"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "title": "Items",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NewsItem"
+            },
+            "description": "List of news items"
+          },
+          "total_count": {
+            "title": "Total Count",
+            "minimum": 0,
+            "type": "integer",
+            "description": "Total number of news items"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string",
+            "description": "Search query if provided"
+          }
+        },
+        "examples": [
+          {
+            "items": [
+              {
+                "id": "news123",
+                "title": "Federal Reserve Signals Potential Rate Cut in Q2 2024",
+                "summary": "Fed officials hint at monetary policy adjustments amid cooling inflation data.",
+                "source": "Financial Times",
+                "published_at": "2025-01-19T00:00:00Z",
+                "category": "economy",
+                "url": "https://example.com/news/article123"
+              }
+            ],
+            "total_count": 1,
+            "query": "federal reserve"
+          }
+        ]
+      },
+      "PriceResponse": {
+        "title": "PriceResponse",
+        "required": ["ticker", "current_price", "change", "change_percent", "volume"],
+        "type": "object",
+        "properties": {
+          "ticker": {
+            "title": "Ticker",
+            "type": "string",
+            "description": "Stock ticker symbol"
+          },
+          "current_price": {
+            "title": "Current Price",
+            "exclusiveMinimum": 0,
+            "type": "number",
+            "description": "Current stock price"
+          },
+          "change": {
+            "title": "Change",
+            "type": "number",
+            "description": "Price change from previous close"
+          },
+          "change_percent": {
+            "title": "Change Percent",
+            "type": "number",
+            "description": "Percentage change from previous close"
+          },
+          "volume": {
+            "title": "Volume",
+            "minimum": 0,
+            "type": "integer",
+            "description": "Trading volume"
+          },
+          "market_cap": {
+            "title": "Market Cap",
+            "exclusiveMinimum": 0,
+            "type": "number",
+            "description": "Market capitalization"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string",
+            "format": "date-time",
+            "description": "Price timestamp"
+          }
+        },
+        "examples": [
+          {
+            "ticker": "AAPL",
+            "current_price": 184.92,
+            "change": 2.85,
+            "change_percent": 1.57,
+            "volume": 45200000,
+            "market_cap": 2900000000000,
+            "timestamp": "2025-01-19T00:00:00Z"
+          }
+        ]
+      },
+      "HealthResponse": {
+        "title": "HealthResponse",
+        "required": ["status", "timestamp", "version", "environment"],
+        "type": "object",
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "environment": {
+            "title": "Environment",
+            "type": "string"
+          }
+        }
+      },
+      "HTTPValidationError": {
+        "title": "HTTPValidationError",
+        "type": "object",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            }
+          }
+        }
+      },
+      "ValidationError": {
+        "title": "ValidationError",
+        "required": ["loc", "msg", "type"],
+        "type": "object",
+        "properties": {
+          "loc": {
+            "title": "Location",
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            }
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

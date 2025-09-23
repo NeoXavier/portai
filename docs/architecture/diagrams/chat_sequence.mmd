@@ -1,0 +1,169 @@
+sequenceDiagram
+    participant U as 👤 User
+    participant F as 🌐 Frontend
+    participant API as ⚡ Backend API
+    participant CO as 🎯 Chat Orchestrator
+    participant IS as 🧠 Intent Service
+    participant LLM as 🤖 Ollama LLM
+    participant RS as 📊 Recommender Service
+    participant US as 👤 User Service
+    participant TS as 📈 Trading Service
+    participant DF as 📡 Data Fetcher
+    participant DB as 🗄️ Database
+    participant EXT as 📈 External APIs
+
+    Note over U,EXT: Chat Flow: User Query to Response
+
+    %% User initiates chat
+    U->>F: Types message: "Show my portfolio"
+    F->>F: Validate input & create request
+    F->>API: POST /api/chat<br/>{message, user_context: {user_id}}
+
+    %% Backend API processing
+    API->>CO: route(message, user_context)
+    Note over CO: Start timing for latency tracking
+
+    %% Intent Classification
+    CO->>IS: classify(message, request_id, user_context)
+    IS->>LLM: Chat request with system prompt
+    LLM-->>IS: JSON response with intent classification
+    Note over IS: Extract: category=USER_PORTFOLIO, user_id from context
+    IS-->>CO: IntentResult(category, user_id, tickers, etc.)
+
+    %% Validation and routing
+    CO->>CO: _validate_required_fields(intent, user_context)
+    CO->>CO: _collect_facts(intent, user_context)
+
+    %% Service call based on intent
+    alt Intent: USER_PORTFOLIO
+        CO->>US: load_user_context(user_id)
+        US->>DB: SELECT * FROM portfolios WHERE user_id=?
+        DB-->>US: Portfolio data
+        US-->>CO: UserContext object
+        CO->>RS: portfolio_recommend(user_context)
+        RS->>DB: Query portfolio holdings & performance
+        DB-->>RS: Holdings, transactions, performance
+        RS-->>CO: Portfolio recommendation dict
+    else Intent: STOCK_RECOMMENDATION
+        CO->>RS: stock_recommend(ticker)
+        RS->>DF: fetch_price_data(ticker)
+        DF->>EXT: yfinance API call
+        EXT-->>DF: Current price & market data
+        DF-->>RS: Normalized price data
+        RS->>RS: Generate recommendation using ML
+        RS-->>CO: TradePlan/EntryPlan object
+    else Intent: FETCH_NEWS
+        CO->>DF: fetch_news(ticker?)
+        DF->>EXT: NewsAPI call
+        EXT-->>DF: News articles
+        DF-->>CO: Formatted news data
+    else Intent: USER_TRADE
+        CO->>TS: execute_trade(user_id, ticker, action)
+        TS->>DB: Validate user balance & holdings
+        DB-->>TS: User portfolio data
+        TS->>TS: Process trade execution
+        TS->>DB: UPDATE portfolios & transactions
+        TS-->>CO: Trade confirmation
+    end
+
+    %% RAG Response Generation
+    Note over CO: Format facts for LLM context
+    CO->>CO: Build RAG prompt with facts & user query
+    CO->>LLM: Chat request with RAG context
+    Note over LLM: Generate natural language response<br/>using facts and user context
+    LLM-->>CO: Natural language response
+
+    %% Response formatting
+    CO->>CO: Create ChatResponse object
+    Note over CO: Calculate latency_ms
+    CO-->>API: ChatResponse(answer, intent, route_hint, facts, latency_ms)
+
+    %% API response
+    API->>API: Log response metrics
+    API-->>F: JSON response with answer & metadata
+
+    %% Frontend processing
+    F->>F: Parse response & update UI
+    F->>F: Handle route_hint for additional widgets
+    alt Route hint: /fetch/price/{ticker}
+        F->>API: GET /api/price/{ticker}
+        API->>DF: fetch_price(ticker)
+        DF->>EXT: yfinance API
+        EXT-->>DF: Price data
+        DF-->>API: PriceResponse
+        API-->>F: Price widget data
+    else Route hint: /fetch/news/{ticker}
+        F->>API: GET /api/news/{ticker}
+        API->>DF: fetch_news(ticker)
+        DF->>EXT: NewsAPI
+        EXT-->>DF: News articles
+        DF-->>API: NewsResponse
+        API-->>F: News widget data
+    else Route hint: /recommend/shortlist
+        F->>API: GET /api/shortlist
+        API->>RS: get_shortlist()
+        RS->>DF: Fetch market data for top stocks
+        DF->>EXT: yfinance API (multiple tickers)
+        EXT-->>DF: Market data
+        DF-->>RS: Normalized data
+        RS-->>API: ShortlistResponse
+        API-->>F: Shortlist widget data
+    end
+
+    %% Display response
+    F->>U: Display chat response with widgets
+    Note over U,F: User sees natural language answer<br/>+ relevant data widgets
+
+    %% Optional: Logging and analytics
+    API->>DB: INSERT chat_logs (request, response, latency)
+    Note over DB: Store interaction for analytics
+
+    %% Error handling flows
+    Note over U,EXT: Error Handling Scenarios
+
+    alt LLM Service Unavailable
+        LLM-->>IS: Service error
+        IS->>IS: Fallback to regex classification
+        IS-->>CO: Basic intent classification
+        Note over CO: Continue with limited functionality
+    else External API Failure
+        DF->>EXT: API call fails
+        EXT-->>DF: Error response
+        DF->>DF: Use cached data if available
+        DF-->>CO: Cached data or error message
+        Note over CO: Graceful degradation with cached data
+    else Database Connection Issue
+        DB-->>US: Connection error
+        US->>US: Retry with exponential backoff
+        US-->>CO: Error or cached user data
+        Note over CO: Continue with limited user context
+    end
+
+    %% Performance optimizations
+    Note over U,EXT: Performance Optimizations
+
+    rect rgb(240, 248, 255)
+        Note over CO,LLM: Caching Layer
+        CO->>CO: Check cache for similar queries
+        alt Cache hit
+            CO-->>API: Return cached response
+        else Cache miss
+            Note over CO,LLM: Continue with full processing
+        end
+    end
+
+    rect rgb(245, 255, 245)
+        Note over F,API: Debounced Requests
+        F->>F: Debounce rapid user inputs
+        Note over F: Prevent excessive API calls
+    end
+
+    rect rgb(255, 248, 240)
+        Note over DF,EXT: Data Refresh Strategy
+        DF->>DF: Check cache TTL before external calls
+        alt Cache valid
+            DF-->>CO: Return cached data
+        else Cache expired
+            DF->>EXT: Fetch fresh data
+        end
+    end

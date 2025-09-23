@@ -1,0 +1,68 @@
+version: '3.8'
+
+services:
+  # Frontend Service - Production build
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    ports:
+      - "3000:80"
+    environment:
+      - API_BASE_URL=http://backend:8000
+      - VITE_API_BASE_URL=http://backend:8000
+    networks:
+      - portai-network
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # Backend Service - Production
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:///./db/portai.db
+      - OLLAMA_HOST=http://llm:11434
+      - OLLAMA_MODEL=deepseek-r1:1.5b
+      - ENVIRONMENT=production
+      - PYTHONPATH=/app
+    volumes:
+      - ./db:/app/db
+    networks:
+      - portai-network
+    depends_on:
+      llm:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # LLM Service - Production
+  llm:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+      - OLLAMA_MODELS=/root/.ollama/models
+    volumes:
+      - ollama-models:/root/.ollama/models
+    networks:
+      - portai-network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+        reservations:
+          memory: 2G
+
+volumes:
+  ollama-models:
+    driver: local
+
+networks:
+  portai-network:
+    driver: bridge

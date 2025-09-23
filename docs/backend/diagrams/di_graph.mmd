@@ -1,0 +1,187 @@
+graph TD
+    %% API Layer
+    subgraph "API Layer"
+        ChatAPI["/api/chat/"]
+        UserAPI["/api/users/"]
+        RecommendAPI["/api/recommend/"]
+        FetchAPI["/api/fetch/"]
+        HealthAPI["/api/health/"]
+    end
+
+    %% Service Layer
+    subgraph "Service Layer"
+        ChatOrchestrator[ChatOrchestrator]
+        IntentService[IntentService]
+        RecommenderService[RecommenderService]
+        UserService[UserService]
+        TradingService[TradingService]
+    end
+
+    %% LLM Layer
+    subgraph "LLM Layer"
+        LLMClient[LLMClient]
+        MockLLM[MockLLM]
+        OllamaServer[Ollama Server]
+    end
+
+    %% Data Layer
+    subgraph "Data Layer"
+        PriceAdapter[PriceFetcherAdapter]
+        NewsAdapter[NewsAdapter]
+        UsersRepo[UsersRepo]
+        HoldingsRepo[HoldingsRepo]
+        OrdersRepo[OrdersRepo]
+    end
+
+    %% ML Layer
+    subgraph "ML Layer"
+        Strategy3M[Strategy3M]
+        EntryPlan[EntryPlan]
+        XGBoost[XGBoost Model]
+    end
+
+    %% External Services
+    subgraph "External Services"
+        YahooFinance[Yahoo Finance API]
+        NewsAPI[NewsAPI.org]
+        Database[(SQLite Database)]
+    end
+
+    %% API to Service Dependencies
+    ChatAPI --> ChatOrchestrator
+    UserAPI --> UserService
+    UserAPI --> TradingService
+    RecommendAPI --> RecommenderService
+    FetchAPI --> PriceAdapter
+    FetchAPI --> NewsAdapter
+    HealthAPI --> ChatOrchestrator
+
+    %% Chat Orchestrator Dependencies
+    ChatOrchestrator --> IntentService
+    ChatOrchestrator --> LLMClient
+    ChatOrchestrator --> RecommenderService
+    ChatOrchestrator --> UserService
+    ChatOrchestrator --> TradingService
+    ChatOrchestrator --> PriceAdapter
+    ChatOrchestrator --> NewsAdapter
+
+    %% Intent Service Dependencies
+    IntentService --> LLMClient
+    IntentService --> MockLLM
+
+    %% Recommender Service Dependencies
+    RecommenderService --> Strategy3M
+    RecommenderService --> PriceAdapter
+    RecommenderService --> EntryPlan
+
+    %% User Service Dependencies
+    UserService --> UsersRepo
+    UserService --> HoldingsRepo
+    UserService --> OrdersRepo
+
+    %% Trading Service Dependencies
+    TradingService --> UsersRepo
+    TradingService --> HoldingsRepo
+    TradingService --> OrdersRepo
+    TradingService --> PriceAdapter
+
+    %% LLM Dependencies
+    LLMClient --> OllamaServer
+    MockLLM --> MockLLM
+
+    %% Data Adapter Dependencies
+    PriceAdapter --> YahooFinance
+    PriceAdapter --> Database
+    NewsAdapter --> NewsAPI
+    NewsAdapter --> Database
+
+    %% Repository Dependencies
+    UsersRepo --> Database
+    HoldingsRepo --> Database
+    OrdersRepo --> Database
+
+    %% ML Dependencies
+    Strategy3M --> XGBoost
+    Strategy3M --> PriceAdapter
+    Strategy3M --> EntryPlan
+
+    %% Dependency Injection Flow
+    subgraph "Dependency Injection"
+        DIContainer[DI Container]
+        ServiceFactory[Service Factory]
+        ConfigProvider[Config Provider]
+    end
+
+    DIContainer --> ChatOrchestrator
+    DIContainer --> IntentService
+    DIContainer --> RecommenderService
+    DIContainer --> UserService
+    DIContainer --> TradingService
+
+    ServiceFactory --> DIContainer
+    ConfigProvider --> ServiceFactory
+
+    %% Request Flow
+    subgraph "Request Flow"
+        Request[HTTP Request]
+        Response[HTTP Response]
+    end
+
+    Request --> ChatAPI
+    ChatAPI --> ChatOrchestrator
+    ChatOrchestrator --> Response
+
+    %% Error Handling
+    subgraph "Error Handling"
+        ExceptionHandler[Global Exception Handler]
+        ErrorLogger[Error Logger]
+        ErrorResponse[Error Response]
+    end
+
+    ChatOrchestrator --> ExceptionHandler
+    IntentService --> ExceptionHandler
+    RecommenderService --> ExceptionHandler
+    UserService --> ExceptionHandler
+    TradingService --> ExceptionHandler
+
+    ExceptionHandler --> ErrorLogger
+    ExceptionHandler --> ErrorResponse
+
+    %% Caching Layer
+    subgraph "Caching Layer"
+        PriceCache[Price Cache]
+        NewsCache[News Cache]
+        UserCache[User Cache]
+    end
+
+    PriceAdapter --> PriceCache
+    NewsAdapter --> NewsCache
+    UserService --> UserCache
+
+    %% Monitoring
+    subgraph "Monitoring"
+        HealthCheck[Health Check]
+        Metrics[Metrics Collector]
+        Logger[Structured Logger]
+    end
+
+    ChatOrchestrator --> HealthCheck
+    ChatOrchestrator --> Metrics
+    ChatOrchestrator --> Logger
+
+    %% Styling
+    classDef apiLayer fill:#e1f5fe,stroke:#01579b,stroke-width:2px
+    classDef serviceLayer fill:#f3e5f5,stroke:#4a148c,stroke-width:2px
+    classDef llmLayer fill:#e8f5e8,stroke:#1b5e20,stroke-width:2px
+    classDef dataLayer fill:#fff3e0,stroke:#e65100,stroke-width:2px
+    classDef mlLayer fill:#fce4ec,stroke:#880e4f,stroke-width:2px
+    classDef externalLayer fill:#ffebee,stroke:#b71c1c,stroke-width:2px
+    classDef infraLayer fill:#f1f8e9,stroke:#33691e,stroke-width:2px
+
+    class ChatAPI,UserAPI,RecommendAPI,FetchAPI,HealthAPI apiLayer
+    class ChatOrchestrator,IntentService,RecommenderService,UserService,TradingService serviceLayer
+    class LLMClient,MockLLM,OllamaServer llmLayer
+    class PriceAdapter,NewsAdapter,UsersRepo,HoldingsRepo,OrdersRepo dataLayer
+    class Strategy3M,EntryPlan,XGBoost mlLayer
+    class YahooFinance,NewsAPI,Database externalLayer
+    class DIContainer,ServiceFactory,ConfigProvider,ExceptionHandler,ErrorLogger,ErrorResponse,PriceCache,NewsCache,UserCache,HealthCheck,Metrics,Logger infraLayer

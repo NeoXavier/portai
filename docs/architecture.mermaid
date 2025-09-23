@@ -1,0 +1,21 @@
+flowchart TD
+    A[User] --> B(Web UI)
+    B --> |HTTP Request with User's Prompt| C[Backend Server API]
+    C --> |Show Current Stock Prices|B
+    C --> |Show Latest Financial News|B
+    C --> |LLM Response| B
+    C -->|Make Predictions| D(ML Model)
+    C -->|Query History, Logs, etc| E(Database)
+    C -->|Buy/Sell/Get Portfolio| F(Portfolio Manager)
+    C --> |Get Current Market data| G(Market Data Fetcher)
+    C --> |Get Latest News Articles| H(News Fetcher)
+    E --> |Retrieve Portfolio| F 
+    F --> |Update Portfolio| E
+    D --> I[RAG Prompt Generation]
+    F --> I
+    G --> I
+    H --> I
+    I --> J(LLM)
+    C --> |Send User Message| J
+    J --> |Responds with Intent Category| C
+    J --> |Natural Language Response| C
